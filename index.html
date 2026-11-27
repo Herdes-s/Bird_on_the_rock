@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf8" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#bfe3ef" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="apple-touch-icon" href="assets/logo/icon-192.png" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <title>Estilingue na Floresta</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500&display=swap"
+    />
+
+    <canvas id="c"></canvas>
+    <div id="rot"><i>📱</i>Gire o celular<br />para jogar na horizontal</div>
+    <div class="hud">
+      <div class="pill">
+        <span id="lvl">Fase 1</span>
+        <div id="birds"></div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: flex-start">
+        <div class="pill"><small>Pontos</small><span id="score">0</span></div>
+        <div id="btns">
+          <button id="menu" type="button">Fases</button
+          ><button id="rst" type="button">Reiniciar</button>
+        </div>
+      </div>
+    </div>
+    <div id="hint">
+      Arraste a bolsinha para trás e solte. Escolha a pedra abaixo (teclas 1 a
+      4).
+    </div>
+    <div id="tray"></div>
+    <div class="ov" id="intro">
+      <div class="card">
+        <h1>Estilingue<br />na Floresta</h1>
+        <p>
+          Derrube os cinco pegas e destrua o ninho deles. Cada pedra tem um
+          efeito.
+        </p>
+        <ul>
+          <li>
+            <i class="gem red"></i>Fogo: incendeia palha e madeira e o fogo se
+            espalha
+          </li>
+          <li><i class="gem blue"></i>Gelo: congela e deixa tudo frágil</li>
+          <li>
+            <i class="gem brown"></i>Pesada: muito impacto, atravessa blocos
+          </li>
+          <li>
+            <i class="gem yellow"></i>Veloz: toque na tela durante o voo para
+            acelerar
+          </li>
+        </ul>
+        <div class="row">
+          <button id="go" type="button">Iniciar</button
+          ><button id="cfg" type="button" class="alt">Configurações</button
+          ><button id="inst" type="button" class="alt" style="display: none">
+            Instalar app
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="ov" id="end" hidden>
+      <div class="card">
+        <h1 id="endt"></h1>
+        <p id="endp"></p>
+        <div class="row">
+          <button id="next" type="button"></button
+          ><button id="endmenu" type="button" class="alt">Fases</button>
+        </div>
+      </div>
+    </div>
+    <div class="ov" id="lv" hidden>
+      <div class="card">
+        <h1>Fases</h1>
+        <div id="lgrid"></div>
+        <button id="lvback" type="button" class="alt">Voltar</button>
+      </div>
+    </div>
+    <div class="ov" id="det" hidden>
+      <div class="card">
+        <h1 id="dt"></h1>
+        <div class="stars" id="dstars"></div>
+        <p id="drec"></p>
+        <div class="row">
+          <button id="dplay" type="button">Jogar</button
+          ><button id="dback" type="button" class="alt">Voltar</button>
+        </div>
+      </div>
+    </div>
+    <div class="ov" id="set" hidden>
+      <div class="card">
+        <h1>Configurações</h1>
+        <div class="row">
+          <button id="snd" type="button" class="alt"></button
+          ><button id="rs" type="button" class="alt">Apagar progresso</button>
+        </div>
+        <button id="sback" type="button">Voltar</button>
+      </div>
+    </div>
+    <script src="js/game.js"></script>
+  </body>
+</html>
