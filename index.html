@@ -68,6 +68,7 @@
         </ul>
         <div class="row">
           <button id="go" type="button">Iniciar</button
+          ><button id="inf" type="button" class="alt">Infinito</button
           ><button id="cfg" type="button" class="alt">Configurações</button
           ><button id="inst" type="button" class="alt" style="display: none">
             Instalar app
@@ -118,6 +119,21 @@
         <button id="sback" type="button">Voltar</button>
       </div>
     </div>
+    <div class="ov" id="infm" hidden>
+      <div class="card">
+        <h1>Modo Infinito</h1>
+        <p>
+          Torres sem fim. Cada onda vencida dá pedras extras. A corrida acaba
+          quando as pedras acabam.
+        </p>
+        <ol id="rank"></ol>
+        <div class="row">
+          <button id="infgo" type="button">Jogar</button>
+          <button id="infback" type="button" class="alt">Voltar</button>
+        </div>
+      </div>
+    </div>
+    <div id="wave"></div>
     <script src="js/game.js"></script>
   </body>
 </html>

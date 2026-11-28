@@ -1277,7 +1277,7 @@ const G = {
 };
 const key = (c, r) => c + "," + r;
 function loadLevel(n) {
-  const L = LEVELS[n];
+  const L = n === "inf" ? G.infL : LEVELS[n];
   G.level = n;
   G.score = G.base || 0;
   G.blocks = [];
@@ -2526,7 +2526,7 @@ addEventListener("keydown", (e) => {
   const i = "1234".indexOf(e.key);
   if (i >= 0) selectStone(SKEYS[i]);
   if (e.key === "r" || e.key === "R") {
-    if (G.started) {
+    if (G.started && G.level !== "inf") {
       G.shots = 0;
       loadLevel(G.level);
     }
@@ -2566,8 +2566,8 @@ function frame(ts) {
 }
 
 /* ---------- FASES 4-20 (geradas) ---------- */
-function genLevel(i) {
-  let s = i * 7919 + 13;
+function genLevel(i, salt = 0) {
+  let s = i * 7919 + 13 + salt * 104729;
   const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const k = i - 2,
     cols = 14,
@@ -2639,7 +2639,9 @@ const save = () => {
   } catch (e) {}
 };
 const hideAll = () =>
-  ["intro", "lv", "det", "set", "end"].forEach((x) => (byId(x).hidden = true));
+  ["intro", "lv", "det", "set", "end", "infm"].forEach(
+    (x) => (byId(x).hidden = true),
+  );
 const _ai = A.init.bind(A);
 A.init = function () {
   _ai();
@@ -2701,8 +2703,13 @@ byId("sback").onclick = () => {
   hideAll();
   byId("intro").hidden = false;
 };
-byId("menu").onclick = showLevels;
-byId("endmenu").onclick = showLevels;
+byId("menu").onclick = () => {
+  if (G.level === "inf") {
+    if (G.score > 0) recordScore(G.score, G.inf.wave);
+    showInf();
+  } else showLevels();
+};
+byId("endmenu").onclick = () => (G.level === "inf" ? showInf() : showLevels());
 const vm = byId("vm"),
   vs = byId("vs");
 vm.oninput = () => {
@@ -2728,6 +2735,7 @@ byId("rs").onclick = () => {
 };
 const _end = endScreen;
 endScreen = function (win) {
+  if (G.level === "inf") return infEnd(win);
   _end(win);
   const n = G.level,
     b = byId("next");
@@ -2747,9 +2755,110 @@ endScreen = function (win) {
   } else b.onclick = () => play(n);
 };
 byId("rst").onclick = () => {
+  if (G.level === "inf") {
+    if (
+      !confirm(
+        "Reiniciar a corrida? Sua pontuação atual será salva no ranking.",
+      )
+    )
+      return;
+    if (G.score > 0) recordScore(G.score, G.inf.wave);
+    return startInf();
+  }
   G.shots = 0;
   G.base = 0;
   loadLevel(G.level);
+};
+
+/* ---------- MODO INFINITO ---------- */
+const INF_START = { red: 3, brown: 2, split: 2, bomb: 2 };
+function showInf() {
+  hideAll();
+  const r = SV.rank || [];
+  byId("rank").innerHTML = r.length
+    ? r
+        .map(
+          (e, i) =>
+            `<li><span>${i + 1}º · onda ${e.w}</span><b>${e.s}</b></li>`,
+        )
+        .join("")
+    : "<li>Sem pontuações ainda</li>";
+  byId("infm").hidden = false;
+}
+function recordScore(s, w) {
+  const top = SV.rank && SV.rank[0] ? SV.rank[0].s : 0;
+  SV.rank = (SV.rank || [])
+    .concat({ s, w })
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 5);
+  save();
+  return s > top;
+}
+function banner(txt) {
+  const w = byId("wave");
+  w.textContent = txt;
+  w.classList.add("on");
+  clearTimeout(w._t);
+  w._t = setTimeout(() => w.classList.remove("on"), 1500);
+}
+function startInf() {
+  A.init();
+  hideAll();
+  G.inf = {
+    wave: 1,
+    salt: (Math.random() * 99999) | 0,
+    pool: Object.assign({}, INF_START),
+  };
+  G.started = true;
+  G.base = 0;
+  G.shots = 0;
+  infLoad();
+}
+function infLoad() {
+  const I = G.inf,
+    L = genLevel(I.wave + 2, I.salt);
+  L.stones = Object.assign({}, I.pool);
+  G.infL = L;
+  loadLevel("inf");
+  banner("Onda " + I.wave);
+}
+function infEnd(win) {
+  const I = G.inf;
+  if (win) {
+    const left = SKEYS.reduce((a, k) => a + Math.max(0, G.counts[k]), 0),
+      bonus = 100 * I.wave + 20 * left;
+    G.base = G.score + bonus;
+    G.score = G.base;
+    updHud();
+    SKEYS.forEach((k) => (I.pool[k] = Math.max(0, G.counts[k])));
+    for (let i = 0; i < (I.wave < 10 ? 2 : 1); i++)
+      I.pool[SKEYS[(Math.random() * SKEYS.length) | 0]]++;
+    banner(`Onda ${I.wave} vencida! +${bonus}`);
+    I.wave++;
+    A.win();
+    setTimeout(() => {
+      if (G.level === "inf" && G.inf === I) infLoad();
+    }, 1300);
+    return;
+  }
+  const rec = recordScore(G.score, I.wave);
+  byId("endt").textContent = "Fim da corrida";
+  byId("endp").textContent =
+    `Onda ${I.wave} · ${G.score} pontos` + (rec ? " · Novo recorde!" : "");
+  const b = byId("next");
+  b.textContent = "Jogar de novo";
+  b.onclick = startInf;
+  byId("end").hidden = false;
+  A.lose();
+}
+byId("inf").onclick = () => {
+  A.init();
+  showInf();
+};
+byId("infgo").onclick = startInf;
+byId("infback").onclick = () => {
+  hideAll();
+  byId("intro").hidden = false;
 };
 
 /* ---------- TELA CHEIA, HORIZONTAL E INSTALAÇÃO (PWA) ---------- */
