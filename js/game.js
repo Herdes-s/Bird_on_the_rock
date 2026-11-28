@@ -35,7 +35,13 @@ const A = {
       t = c.currentTime + 0.3;
     const step = () => {
       while (t < c.currentTime + 1.2) {
-        i = Math.max(0, Math.min(sc.length - 1, i + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0]));
+        i = Math.max(
+          0,
+          Math.min(
+            sc.length - 1,
+            i + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0],
+          ),
+        );
         const o = c.createOscillator(),
           g = c.createGain();
         o.type = "triangle";
@@ -440,7 +446,14 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const OUT = "#16212b";
 const STONE = {
   red: { name: "Fogo", r: 14, m: 1, speed: 1, c0: "#ff9a85", c1: "#d4180d" },
-  split: { name: "Divide", r: 14, m: 0.9, speed: 1, c0: "#e3c9ff", c1: "#7b2fd0" },
+  split: {
+    name: "Divide",
+    r: 14,
+    m: 0.9,
+    speed: 1,
+    c0: "#e3c9ff",
+    c1: "#7b2fd0",
+  },
   brown: {
     name: "Pesada",
     r: 19,
@@ -449,7 +462,14 @@ const STONE = {
     c0: "#d49a62",
     c1: "#5e3315",
   },
-  bomb: { name: "Bomba", r: 15, m: 1.2, speed: 1, c0: "#7a8794", c1: "#1b232b" },
+  bomb: {
+    name: "Bomba",
+    r: 15,
+    m: 1.2,
+    speed: 1,
+    c0: "#7a8794",
+    c1: "#1b232b",
+  },
 };
 const SKEYS = ["red", "brown", "split", "bomb"];
 const SDESC = {
@@ -519,7 +539,7 @@ function resize() {
   H = innerHeight;
   cv.width = Math.round(W * DPR);
   cv.height = Math.round(H * DPR);
-  S = Math.min(W / WW, H / WH);
+  S = Math.min(W / WW, H / (WH - 60));
   OX = (W - WW * S) / 2;
   OY = (H - WH * S) / 2;
   buildBg();
@@ -722,7 +742,11 @@ function drawStone(type, x, y, r, rot, glow) {
     g.fill();
   } else if (type === "split") {
     g.fillStyle = "rgba(255,255,255,.88)";
-    for (const [a, b] of [[0, -0.4], [-0.38, 0.28], [0.38, 0.28]]) {
+    for (const [a, b] of [
+      [0, -0.4],
+      [-0.38, 0.28],
+      [0.38, 0.28],
+    ]) {
       g.beginPath();
       g.arc(a * r, b * r, r * 0.2, 0, 7);
       g.fill();
@@ -2018,9 +2042,11 @@ function launch() {
   }
   updHud();
 }
-const CXL = { x: AX, y: 110, r: 44 };
+const CXL = { x: 600, y: 140, r: 58 };
 function activate() {
-  const s = G.stones.find((q) => !q.dead && !q.used && (q.type === "split" || q.type === "bomb"));
+  const s = G.stones.find(
+    (q) => !q.dead && !q.used && (q.type === "split" || q.type === "bomb"),
+  );
   if (!s) return;
   s.used = true;
   if (s.type === "bomb") return explode(s);
@@ -2034,7 +2060,22 @@ function activate() {
       s.vy = vy;
       return;
     }
-    G.stones.push({ type: "split", x: s.x, y: s.y, vx, vy, r: s.r * 0.9, m: s.m, rot: 0, age: s.age, rest: 0, dead: false, boost: 0, used: true, fz: 0 });
+    G.stones.push({
+      type: "split",
+      x: s.x,
+      y: s.y,
+      vx,
+      vy,
+      r: s.r * 0.9,
+      m: s.m,
+      rot: 0,
+      age: s.age,
+      rest: 0,
+      dead: false,
+      boost: 0,
+      used: true,
+      fz: 0,
+    });
   });
   burst(s.x, s.y, 12, "#c79bff", 260, 5, 0.5, 0);
   A.pop(pan(s.x));
@@ -2065,7 +2106,18 @@ function explode(s) {
   for (let i = 0; i < 26; i++) {
     const a = Math.random() * 6.283,
       v = rnd(120, 460);
-    P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.6), size: rnd(4, 9), col: i % 2 ? "#ffb02e" : "#ff5a1f", grow: -8, add: true, drag: 0.94 });
+    P({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      life: rnd(0.3, 0.6),
+      size: rnd(4, 9),
+      col: i % 2 ? "#ffb02e" : "#ff5a1f",
+      grow: -8,
+      add: true,
+      drag: 0.94,
+    });
   }
   burst(x, y, 10, "#4a4a4a", 200, 9, 0.9, 0);
   P({ k: "ring", x, y, life: 0.35, size: R, col: "#ffb02e" });
@@ -2389,7 +2441,9 @@ function draw() {
       s.rot,
       s.type === "red"
         ? "rgba(255,120,40,.45)"
-        : s.type === "split" ? "rgba(190,130,255,.4)" : null,
+        : s.type === "split"
+          ? "rgba(190,130,255,.4)"
+          : null,
     );
   if (G.state === "aim") {
     const hot = G.cancelHot,
