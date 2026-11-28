@@ -184,13 +184,13 @@ canvas {
 .gem.red {
   background: radial-gradient(circle at 35% 30%, #ff9a85, #d4180d 70%);
 }
-.gem.blue {
+.gem.split {
   background: radial-gradient(circle at 35% 30%, #b4dcff, #1b5fd8 70%);
 }
 .gem.brown {
   background: radial-gradient(circle at 35% 30%, #d49a62, #5e3315 70%);
 }
-.gem.yellow {
+.gem.bomb {
   background: radial-gradient(circle at 35% 30%, #fffbb0, #ebaa00 70%);
 }
 #hint {
@@ -369,4 +369,29 @@ canvas {
   font-size: 34px;
   letter-spacing: 0.1em;
   color: #e59a00;
+}
+
+.gem.split {
+  background: radial-gradient(circle at 35% 30%, #e3c9ff, #7b2fd0);
+}
+.gem.bomb {
+  background: radial-gradient(circle at 35% 30%, #7a8794, #1b232b);
+}
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font:
+    700 18px "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.sl input {
+  width: 100%;
+  accent-color: #d4180d;
+  height: 28px;
 }

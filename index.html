@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html>
   <head>
     <meta charset="utf8" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <title>Estilingue na Floresta</title>
+    <title>Bird and the Rock</title>
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500&display=swap"
@@ -40,13 +40,13 @@
       </div>
     </div>
     <div id="hint">
-      Arraste a bolsinha para trás e solte. Escolha a pedra abaixo (teclas 1 a
-      4).
+      Arraste a bolsinha para trás e solte. Para cancelar, arraste até o X no
+      topo. Escolha a pedra abaixo (teclas 1 a 4).
     </div>
     <div id="tray"></div>
     <div class="ov" id="intro">
       <div class="card">
-        <h1>Estilingue<br />na Floresta</h1>
+        <h1>Bird and<br />the Rock</h1>
         <p>
           Derrube os cinco pegas e destrua o ninho deles. Cada pedra tem um
           efeito.
@@ -56,13 +56,14 @@
             <i class="gem red"></i>Fogo: incendeia palha e madeira e o fogo se
             espalha
           </li>
-          <li><i class="gem blue"></i>Gelo: congela e deixa tudo frágil</li>
           <li>
             <i class="gem brown"></i>Pesada: muito impacto, atravessa blocos
           </li>
           <li>
-            <i class="gem yellow"></i>Veloz: toque na tela durante o voo para
-            acelerar
+            <i class="gem split"></i>Divide: toque na tela no voo e ela vira 3
+          </li>
+          <li>
+            <i class="gem bomb"></i>Bomba: toque na tela no voo e ela explode
           </li>
         </ul>
         <div class="row">
@@ -105,9 +106,14 @@
     <div class="ov" id="set" hidden>
       <div class="card">
         <h1>Configurações</h1>
+        <label class="sl"
+          >Música de fundo<input id="vm" type="range" min="0" max="100"
+        /></label>
+        <label class="sl"
+          >Efeitos sonoros<input id="vs" type="range" min="0" max="100"
+        /></label>
         <div class="row">
-          <button id="snd" type="button" class="alt"></button
-          ><button id="rs" type="button" class="alt">Apagar progresso</button>
+          <button id="rs" type="button" class="alt">Apagar progresso</button>
         </div>
         <button id="sback" type="button">Voltar</button>
       </div>

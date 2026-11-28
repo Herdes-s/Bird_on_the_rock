@@ -16,6 +16,8 @@ const A = {
     out.gain.value = 0.9;
     const cp = c.createDynamicsCompressor();
     out.connect(cp);
+    const mus = (this.mus = c.createGain());
+    mus.connect(cp);
     cp.connect(c.destination);
     const n = c.sampleRate * 2,
       b = c.createBuffer(1, n, c.sampleRate),
@@ -24,6 +26,32 @@ const A = {
     this.nb = b;
     this.ambient();
     this.chirpLoop();
+    this.melody();
+  },
+  melody() {
+    const c = this.c,
+      sc = [0, 2, 4, 7, 9, 12, 14, 16];
+    let i = 3,
+      t = c.currentTime + 0.3;
+    const step = () => {
+      while (t < c.currentTime + 1.2) {
+        i = Math.max(0, Math.min(sc.length - 1, i + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0]));
+        const o = c.createOscillator(),
+          g = c.createGain();
+        o.type = "triangle";
+        o.frequency.value = 196 * Math.pow(2, sc[i] / 12);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.09, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
+        o.connect(g);
+        g.connect(this.mus);
+        o.start(t);
+        o.stop(t + 1.2);
+        t += Math.random() < 0.25 ? 0.9 : 0.45;
+      }
+    };
+    step();
+    setInterval(step, 400);
   },
   src() {
     const s = this.c.createBufferSource();
@@ -57,7 +85,7 @@ const A = {
     l.start();
     s.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.mus);
     s.start();
     // folhas
     s = this.src();
@@ -76,7 +104,7 @@ const A = {
     l.start();
     s.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.mus);
     s.start();
     // grilos
     const o = c.createOscillator(),
@@ -96,7 +124,7 @@ const A = {
     sl.connect(slg);
     slg.connect(am.gain);
     o.connect(am);
-    am.connect(this.out);
+    am.connect(this.mus);
     o.start();
     lf.start();
     sl.start();
@@ -412,7 +440,7 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const OUT = "#16212b";
 const STONE = {
   red: { name: "Fogo", r: 14, m: 1, speed: 1, c0: "#ff9a85", c1: "#d4180d" },
-  blue: { name: "Gelo", r: 14, m: 1, speed: 1, c0: "#b4dcff", c1: "#1b5fd8" },
+  split: { name: "Divide", r: 14, m: 0.9, speed: 1, c0: "#e3c9ff", c1: "#7b2fd0" },
   brown: {
     name: "Pesada",
     r: 19,
@@ -421,21 +449,14 @@ const STONE = {
     c0: "#d49a62",
     c1: "#5e3315",
   },
-  yellow: {
-    name: "Veloz",
-    r: 12,
-    m: 0.8,
-    speed: 1.32,
-    c0: "#fffbb0",
-    c1: "#ebaa00",
-  },
+  bomb: { name: "Bomba", r: 15, m: 1.2, speed: 1, c0: "#7a8794", c1: "#1b232b" },
 };
-const SKEYS = ["red", "blue", "brown", "yellow"];
+const SKEYS = ["red", "brown", "split", "bomb"];
 const SDESC = {
   red: "queima",
-  blue: "congela",
   brown: "mais impacto",
-  yellow: "mais rápida",
+  split: "toque: divide em 3",
+  bomb: "toque: explode",
 };
 const BT = {
   S: { hp: 30, c: "#f7d56a", d: "#b98a1f", fl: 20, pts: 10 },
@@ -450,7 +471,7 @@ const BIRD = {
 const LEVELS = [
   {
     cols: 12,
-    stones: { red: 3, blue: 2, brown: 2, yellow: 2 },
+    stones: { red: 3, brown: 2, split: 2, bomb: 2 },
     map: [
       ". . . . . 3 . . . . . .",
       ". . . . W W W W . . . .",
@@ -463,7 +484,7 @@ const LEVELS = [
   },
   {
     cols: 14,
-    stones: { red: 3, blue: 3, brown: 3, yellow: 2 },
+    stones: { red: 3, brown: 3, split: 3, bomb: 2 },
     map: [
       ". . . 3 . . . . . . . . . .",
       ". . W W W W . . . . 2 . . .",
@@ -477,7 +498,7 @@ const LEVELS = [
   },
   {
     cols: 14,
-    stones: { red: 4, blue: 3, brown: 5, yellow: 3 },
+    stones: { red: 4, brown: 5, split: 3, bomb: 3 },
     map: [
       ". . . 3 . . . . . . 3 . . .",
       ". . W W W . . . . W W W . .",
@@ -688,27 +709,24 @@ function drawStone(type, x, y, r, rot, glow) {
     g.moveTo(r * 0.05, -r * 0.1);
     g.lineTo(r * 0.5, r * 0.1);
     g.stroke();
-  } else if (type === "yellow") {
-    g.fillStyle = "#16212b";
+  } else if (type === "bomb") {
+    g.strokeStyle = "#e9d8a6";
+    g.lineWidth = Math.max(2, r * 0.16);
     g.beginPath();
-    g.moveTo(r * 0.15, -r * 0.55);
-    g.lineTo(-r * 0.3, r * 0.05);
-    g.lineTo(0, r * 0.05);
-    g.lineTo(-r * 0.15, r * 0.6);
-    g.lineTo(r * 0.35, -r * 0.15);
-    g.lineTo(r * 0.05, -r * 0.15);
-    g.closePath();
-    g.fill();
-  } else if (type === "blue") {
-    g.strokeStyle = "rgba(255,255,255,.7)";
-    g.beginPath();
-    g.moveTo(0, -r * 0.5);
-    g.lineTo(0, r * 0.5);
-    g.moveTo(-r * 0.45, -r * 0.25);
-    g.lineTo(r * 0.45, r * 0.25);
-    g.moveTo(-r * 0.45, r * 0.25);
-    g.lineTo(r * 0.45, -r * 0.25);
+    g.moveTo(0, -r * 0.85);
+    g.quadraticCurveTo(r * 0.3, -r * 1.25, r * 0.6, -r * 1.15);
     g.stroke();
+    g.fillStyle = "#ffcf3a";
+    g.beginPath();
+    g.arc(r * 0.6, -r * 1.15, r * 0.22, 0, 7);
+    g.fill();
+  } else if (type === "split") {
+    g.fillStyle = "rgba(255,255,255,.88)";
+    for (const [a, b] of [[0, -0.4], [-0.38, 0.28], [0.38, 0.28]]) {
+      g.beginPath();
+      g.arc(a * r, b * r, r * 0.2, 0, 7);
+      g.fill();
+    }
   } else if (type === "red") {
     g.fillStyle = "#ffd54a";
     g.beginPath();
@@ -1657,10 +1675,6 @@ function stepStone(s, dt) {
               b.y + CELL >= GY - 4
             )
               ignite(b);
-        if (s.type === "blue" && !s.fz) {
-          s.fz = 1;
-          freezeArea(s.x, GY - 10, 60);
-        }
       } else {
         s.vy = 0;
         s.vx *= 0.9;
@@ -1681,10 +1695,6 @@ function stepStone(s, dt) {
         if (vn < 70) d = 0;
         if (d > 0) hurtBlock(b, d);
         if (s.type === "red" && vn > 120) ignite(b);
-        if (s.type === "blue" && vn > 120 && !s.fz) {
-          s.fz = 1;
-          freezeArea(s.x, s.y, 75);
-        }
         if (b.dead) {
           const f = s.type === "brown" ? 0.1 : 0.4;
           s.vx += c.nx * vn * f;
@@ -1718,10 +1728,6 @@ function stepStone(s, dt) {
           if (dm > 0) {
             hurtBird(o, dm, true);
             if (s.type === "red") igniteBird(o);
-            if (s.type === "blue" && !s.fz) {
-              s.fz = 1;
-              freezeArea(s.x, s.y, 70);
-            }
           }
           const mass = o.r / 18;
           o.vx -= (nx * vn * T.m * 0.5) / mass;
@@ -1757,7 +1763,7 @@ function stepStone(s, dt) {
         grow: -14,
         add: true,
       });
-    else if (s.type === "blue")
+    else if (s.type === "split")
       P({
         x: s.x,
         y: s.y,
@@ -1765,10 +1771,10 @@ function stepStone(s, dt) {
         vy: rnd(-10, 40),
         life: 0.5,
         size: rnd(3, 6),
-        col: Math.random() < 0.5 ? "#e8f6ff" : "#8fd0ff",
+        col: Math.random() < 0.5 ? "#f0e0ff" : "#b27bff",
         g: 200,
       });
-    else if (s.type === "yellow")
+    else if (s.type === "bomb")
       P({
         x: s.x,
         y: s.y,
@@ -1776,7 +1782,7 @@ function stepStone(s, dt) {
         vy: rnd(-80, 80),
         life: 0.3,
         size: rnd(2, 5),
-        col: "#fff27a",
+        col: "#ffb02e",
         add: true,
       });
     else
@@ -2012,16 +2018,60 @@ function launch() {
   }
   updHud();
 }
-function boost() {
-  const s = G.stones[G.stones.length - 1];
-  if (!s || s.dead || s.type !== "yellow" || s.used) return;
+const CXL = { x: AX, y: 110, r: 44 };
+function activate() {
+  const s = G.stones.find((q) => !q.dead && !q.used && (q.type === "split" || q.type === "bomb"));
+  if (!s) return;
   s.used = true;
-  const sp = Math.hypot(s.vx, s.vy);
-  s.vx *= 1.75;
-  s.vy = s.vy * 1.75;
-  s.boost = 0.35;
-  A.dash();
-  burst(s.x, s.y, 10, "#fff27a", 300, 5, 0.4, 0);
+  if (s.type === "bomb") return explode(s);
+  const sp = Math.hypot(s.vx, s.vy),
+    a0 = Math.atan2(s.vy, s.vx);
+  [-0.2, 0, 0.2].forEach((da, i) => {
+    const vx = Math.cos(a0 + da) * sp,
+      vy = Math.sin(a0 + da) * sp;
+    if (i === 1) {
+      s.vx = vx;
+      s.vy = vy;
+      return;
+    }
+    G.stones.push({ type: "split", x: s.x, y: s.y, vx, vy, r: s.r * 0.9, m: s.m, rot: 0, age: s.age, rest: 0, dead: false, boost: 0, used: true, fz: 0 });
+  });
+  burst(s.x, s.y, 12, "#c79bff", 260, 5, 0.5, 0);
+  A.pop(pan(s.x));
+}
+function explode(s) {
+  const R = 100,
+    x = s.x,
+    y = s.y;
+  s.dead = true;
+  for (const b of G.blocks) {
+    if (b.dead) continue;
+    const d = Math.hypot(b.x + 20 - x, b.y + 20 - y);
+    if (d < R + 20) hurtBlock(b, 130 * (1 - d / (R + 20)) + 10);
+  }
+  for (const o of G.birds) {
+    if (o.dead) continue;
+    const dx = o.x - x,
+      dy = o.y - y,
+      d = Math.hypot(dx, dy) || 1;
+    if (d < R + o.r) {
+      const f = 1 - d / (R + o.r);
+      hurtBird(o, 95 * f + 15, true);
+      o.vx += (dx / d) * 320 * f;
+      o.vy += (dy / d) * 320 * f - 120 * f;
+      o.rest = false;
+    }
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * 6.283,
+      v = rnd(120, 460);
+    P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.6), size: rnd(4, 9), col: i % 2 ? "#ffb02e" : "#ff5a1f", grow: -8, add: true, drag: 0.94 });
+  }
+  burst(x, y, 10, "#4a4a4a", 200, 9, 0.9, 0);
+  P({ k: "ring", x, y, life: 0.35, size: R, col: "#ffb02e" });
+  G.shake = Math.max(G.shake, 12);
+  G.dirty = true;
+  A.crash(pan(x));
 }
 function finishCheck(dt) {
   const alive = G.birds.filter((b) => !b.dead).length;
@@ -2252,8 +2302,8 @@ function drawPile() {
   const items = [
     ["brown", 90, GY - 14],
     ["red", 122, GY - 12],
-    ["blue", 104, GY - 32],
-    ["yellow", 136, GY - 30],
+    ["split", 104, GY - 32],
+    ["bomb", 136, GY - 30],
   ];
   for (const [k, x, y] of items) drawStone(k, x, y, STONE[k].r * 0.95, x * 0.1);
 }
@@ -2339,12 +2389,28 @@ function draw() {
       s.rot,
       s.type === "red"
         ? "rgba(255,120,40,.45)"
-        : s.type === "blue"
-          ? "rgba(120,200,255,.45)"
-          : s.type === "yellow" && s.boost > 0
-            ? "rgba(255,240,100,.6)"
-            : null,
+        : s.type === "split" ? "rgba(190,130,255,.4)" : null,
     );
+  if (G.state === "aim") {
+    const hot = G.cancelHot,
+      k = CXL.r * 0.38;
+    g.save();
+    g.beginPath();
+    g.arc(CXL.x, CXL.y, CXL.r * (hot ? 1.12 : 1), 0, 7);
+    g.fillStyle = hot ? "#d4180d" : "rgba(22,33,43,.72)";
+    g.fill();
+    g.lineWidth = 5;
+    g.lineCap = "round";
+    g.strokeStyle = "#fff8e8";
+    g.stroke();
+    g.beginPath();
+    g.moveTo(CXL.x - k, CXL.y - k);
+    g.lineTo(CXL.x + k, CXL.y + k);
+    g.moveTo(CXL.x + k, CXL.y - k);
+    g.lineTo(CXL.x - k, CXL.y + k);
+    g.stroke();
+    g.restore();
+  }
   drawParts();
 }
 /* ---------- ENTRADA ---------- */
@@ -2373,22 +2439,26 @@ cv.addEventListener("pointerdown", (e) => {
   if (G.state === "ready" && G.loaded) {
     G.state = "aim";
     G.aim = true;
+    G.cancelHot = false;
     A.stretchStart();
     setPouch(w);
     try {
       cv.setPointerCapture(e.pointerId);
     } catch (_) {}
-  } else if (G.state === "fly") boost();
+  } else if (G.state === "fly") activate();
 });
 cv.addEventListener("pointermove", (e) => {
   if (G.state === "aim") {
-    setPouch(toWorld(e));
+    const w = toWorld(e);
+    G.cancelHot = Math.hypot(w.x - CXL.x, w.y - CXL.y) < CXL.r + 14;
+    setPouch(w);
   }
 });
 const endAim = () => {
   if (G.state === "aim") {
     const l = Math.hypot(G.pouch.x - AX, G.pouch.y - AY);
-    if (l < 22) {
+    if (G.cancelHot || l < 22) {
+      G.cancelHot = false;
       G.state = "ready";
       G.aim = false;
       A.stretchStop();
@@ -2407,7 +2477,7 @@ addEventListener("keydown", (e) => {
       loadLevel(G.level);
     }
   }
-  if ((e.key === " " || e.key === "Enter") && G.state === "fly") boost();
+  if ((e.key === " " || e.key === "Enter") && G.state === "fly") activate();
 });
 addEventListener("contextmenu", (e) => e.preventDefault());
 document.getElementById("go").onclick = () => {
@@ -2488,9 +2558,9 @@ function genLevel(i) {
     cols,
     stones: {
       red: 3,
-      blue: 2 + (k > 5 ? 1 : 0),
+      split: 2 + (k > 5 ? 1 : 0),
       brown: 2 + (k > 3 ? 1 : 0) + (k > 10 ? 1 : 0),
-      yellow: 2 + (k > 7 ? 1 : 0),
+      bomb: 2 + (k > 7 ? 1 : 0),
     },
     map,
   };
@@ -2501,7 +2571,11 @@ for (let i = 3; i < 20; i++) LEVELS.push(genLevel(i));
 const byId = (x) => document.getElementById(x),
   UNLOCK_ALL = false,
   KEY = "estilingue_save_v1";
-let SV = { stars: [], best: [], snd: true };
+let SV = { stars: [], best: [], vm: 0.6, vs: 0.9 };
+function applyVol() {
+  if (A.out) A.out.gain.value = SV.vs;
+  if (A.mus) A.mus.gain.value = SV.vm;
+}
 try {
   Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || "{}"));
 } catch (e) {}
@@ -2515,7 +2589,7 @@ const hideAll = () =>
 const _ai = A.init.bind(A);
 A.init = function () {
   _ai();
-  if (A.out) A.out.gain.value = SV.snd ? 0.9 : 0;
+  applyVol();
 };
 const starStr = (n) => "★".repeat(n) + "☆".repeat(3 - n);
 function showLevels() {
@@ -2555,7 +2629,8 @@ function play(n) {
 }
 function showSet() {
   hideAll();
-  byId("snd").textContent = "Som: " + (SV.snd ? "ligado" : "desligado");
+  byId("vm").value = Math.round(SV.vm * 100);
+  byId("vs").value = Math.round(SV.vs * 100);
   byId("set").hidden = false;
 }
 byId("go").onclick = () => {
@@ -2574,11 +2649,21 @@ byId("sback").onclick = () => {
 };
 byId("menu").onclick = showLevels;
 byId("endmenu").onclick = showLevels;
-byId("snd").onclick = () => {
-  SV.snd = !SV.snd;
+const vm = byId("vm"),
+  vs = byId("vs");
+vm.oninput = () => {
+  SV.vm = vm.value / 100;
+  applyVol();
   save();
-  if (A.out) A.out.gain.value = SV.snd ? 0.9 : 0;
-  showSet();
+};
+vs.oninput = () => {
+  SV.vs = vs.value / 100;
+  applyVol();
+  save();
+};
+vs.onchange = () => {
+  A.init();
+  A.pop(0);
 };
 byId("rs").onclick = () => {
   if (confirm("Apagar estrelas e recordes de todas as fases?")) {
