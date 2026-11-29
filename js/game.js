@@ -1290,6 +1290,7 @@ function loadLevel(n) {
   G.over = false;
   G.endT = -1;
   G.calm = 0;
+  G.dry = 0;
   const rows = L.map.length,
     nx = 1500 - L.cols * CELL;
   G.nx = nx;
@@ -2137,24 +2138,23 @@ function finishCheck(dt) {
     }
     return;
   }
+  if (
+    SKEYS.some((k) => G.counts[k] > 0) ||
+    G.state === "aim" ||
+    G.state === "ready"
+  )
+    return;
+  G.dry = (G.dry || 0) + dt;
   const busy =
-    G.stones.length > 0 ||
+    G.stones.some((s) => Math.hypot(s.vx, s.vy) > 60) ||
     G.fallers.length > 0 ||
     G.blocks.some((b) => b.burn > 0) ||
     G.birds.some((b) => !b.dead && (b.burn > 0 || !b.rest)) ||
-    G.state === "load" ||
     G.state === "fly";
-  if (
-    !SKEYS.some((k) => G.counts[k] > 0) &&
-    G.state !== "aim" &&
-    G.state !== "ready" &&
-    !busy
-  ) {
-    G.calm += dt;
-    if (G.calm > 1.4) {
-      G.over = true;
-      endScreen(false);
-    }
+  G.calm = busy ? 0 : G.calm + dt;
+  if (G.calm > 0.9 || G.dry > 6.5) {
+    G.over = true;
+    endScreen(false);
   }
 }
 function endScreen(win) {

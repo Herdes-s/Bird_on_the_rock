@@ -461,7 +461,7 @@ canvas {
     width: min(860px, 100%);
   }
   #lgrid {
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
     gap: 6px;
   }
   .lb {
@@ -587,5 +587,21 @@ canvas {
   #wave {
     font-size: 34px;
     top: 24%;
+  }
+}
+
+.lb {
+  min-width: 0;
+  overflow: hidden;
+}
+#lv .card,
+#lgrid {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-height: 520px) {
+  .ov {
+    padding: 6px max(6px, env(safe-area-inset-right)) 6px
+      max(6px, env(safe-area-inset-left));
   }
 }
