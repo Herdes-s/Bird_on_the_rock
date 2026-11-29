@@ -1324,8 +1324,8 @@ function loadLevel(n) {
           id: id++,
           lv,
           r: T.r,
-          hp: T.hp,
-          max: T.hp,
+          hp: Math.round(T.hp * (L.hpMul || 1)),
+          max: Math.round(T.hp * (L.hpMul || 1)),
           x: nx + c * CELL + CELL / 2,
           y: GY - r * CELL - T.r,
           vx: 0,
@@ -1345,7 +1345,8 @@ function loadLevel(n) {
   buildTray();
   updHud();
   startLoad();
-  document.getElementById("lvl").textContent = "Fase " + (n + 1);
+  document.getElementById("lvl").textContent =
+    n === "inf" ? "Onda " + G.inf.wave : "Fase " + (n + 1);
   document.getElementById("end").hidden = true;
 }
 function buildTray() {
@@ -2566,17 +2567,19 @@ function frame(ts) {
 }
 
 /* ---------- FASES 4-20 (geradas) ---------- */
-function genLevel(i, salt = 0) {
+function genLevel(i, salt = 0, opt = null) {
   let s = i * 7919 + 13 + salt * 104729;
   const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const k = i - 2,
+  const k = opt ? 2 + ((R() * 7) | 0) : i - 2,
     cols = 14,
     hMax = Math.min(7, 3 + ((k / 3) | 0)),
     ws = [3, 3, 3, 2].sort(() => R() - 0.5);
   const ch = Array(cols).fill(0),
     cell = {},
-    bird = {};
-  let c = 0;
+    bird = {},
+    gaps = [];
+  let c = 0,
+    sd = opt ? opt.sides : 0;
   for (const w of ws) {
     const h = 1 + ((R() * hMax) | 0);
     for (let j = 0; j < w; j++) {
@@ -2593,12 +2596,31 @@ function genLevel(i, salt = 0) {
                 ? "W"
                 : "S";
     }
-    const lv = k > 11 && w === 3 && R() < 0.35 ? 3 : k > 5 && R() < 0.4 ? 2 : 1;
+    const lv = opt
+      ? w === 3 && R() < opt.p3
+        ? 3
+        : R() < opt.p2
+          ? 2
+          : 1
+      : k > 11 && w === 3 && R() < 0.35
+        ? 3
+        : k > 5 && R() < 0.4
+          ? 2
+          : 1;
     bird[c + (w === 3 ? 1 : 0) + "," + (h + 1)] = lv;
+    if (sd > 0 && w === 3 && lv < 3) {
+      bird[c + "," + (h + 1)] = 1;
+      sd--;
+      if (sd > 0) {
+        bird[c + 2 + "," + (h + 1)] = 1;
+        sd--;
+      }
+    }
+    if (c + w < cols) gaps.push(c + w);
     c += w + 1;
   }
-  let extra = k > 4 ? (k > 10 ? 2 : 1) : 0;
-  for (const gc of [3, 7, 11]) {
+  let extra = opt ? opt.extra : k > 4 ? (k > 10 ? 2 : 1) : 0;
+  for (const gc of gaps) {
     if (extra-- > 0) bird[gc + ",1"] = 1;
   }
   const map = [];
@@ -2617,6 +2639,7 @@ function genLevel(i, salt = 0) {
       bomb: 2 + (k > 7 ? 1 : 0),
     },
     map,
+    hpMul: opt ? opt.hpMul : 1,
   };
 }
 for (let i = 3; i < 20; i++) LEVELS.push(genLevel(i));
@@ -2771,7 +2794,13 @@ byId("rst").onclick = () => {
 };
 
 /* ---------- MODO INFINITO ---------- */
-const INF_START = { red: 3, brown: 2, split: 2, bomb: 2 };
+const INF_STONES = 9;
+function randStones() {
+  const o = { red: 1, brown: 1, split: 1, bomb: 1 };
+  for (let i = SKEYS.length; i < INF_STONES; i++)
+    o[SKEYS[(Math.random() * SKEYS.length) | 0]]++;
+  return o;
+}
 function showInf() {
   hideAll();
   const r = SV.rank || [];
@@ -2804,11 +2833,7 @@ function banner(txt) {
 function startInf() {
   A.init();
   hideAll();
-  G.inf = {
-    wave: 1,
-    salt: (Math.random() * 99999) | 0,
-    pool: Object.assign({}, INF_START),
-  };
+  G.inf = { wave: 1, salt: (Math.random() * 99999) | 0 };
   G.started = true;
   G.base = 0;
   G.shots = 0;
@@ -2816,8 +2841,15 @@ function startInf() {
 }
 function infLoad() {
   const I = G.inf,
-    L = genLevel(I.wave + 2, I.salt);
-  L.stones = Object.assign({}, I.pool);
+    W = I.wave,
+    L = genLevel(W + 2, I.salt, {
+      p2: Math.min(0.8, 0.1 + 0.07 * W),
+      p3: W >= 5 ? Math.min(0.45, 0.05 * (W - 3)) : 0,
+      sides: Math.min(4, (((W - 1) / 4) | 0) * 2),
+      extra: Math.min(2, ((W - 1) / 3) | 0),
+      hpMul: Math.min(2, 1 + 0.05 * (W - 1)),
+    });
+  L.stones = randStones();
   G.infL = L;
   loadLevel("inf");
   banner("Onda " + I.wave);
@@ -2830,9 +2862,6 @@ function infEnd(win) {
     G.base = G.score + bonus;
     G.score = G.base;
     updHud();
-    SKEYS.forEach((k) => (I.pool[k] = Math.max(0, G.counts[k])));
-    for (let i = 0; i < (I.wave < 10 ? 2 : 1); i++)
-      I.pool[SKEYS[(Math.random() * SKEYS.length) | 0]]++;
     banner(`Onda ${I.wave} vencida! +${bonus}`);
     I.wave++;
     A.win();
