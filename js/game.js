@@ -475,13 +475,28 @@ const STONE = {
     c0: "#7a8794",
     c1: "#1b232b",
   },
+  magnet: { name: "Ímã", r: 14, m: 1, speed: 1, c0: "#d9dee4", c1: "#46566a" },
+  bolt: {
+    name: "Raio",
+    r: 13,
+    m: 0.9,
+    speed: 1.05,
+    c0: "#fff7a8",
+    c1: "#e0a800",
+  },
 };
+const ALLK = ["red", "brown", "split", "bomb", "magnet", "bolt"],
+  DEF_EQ = ["red", "brown", "split", "bomb"],
+  ACT = ["split", "bomb", "magnet", "bolt"],
+  WGT = { red: 3, brown: 2, split: 2, bomb: 2, magnet: 2, bolt: 2 };
 const SKEYS = ["red", "brown", "split", "bomb"];
 const SDESC = {
   red: "queima",
   brown: "mais impacto",
   split: "toque: divide em 3",
   bomb: "toque: explode",
+  magnet: "toque: ímã guia até o pássaro",
+  bolt: "toque: raio em cadeia",
 };
 const BT = {
   S: { hp: 30, c: "#f7d56a", d: "#b98a1f", fl: 20, pts: 10 },
@@ -736,6 +751,35 @@ function drawStone(type, x, y, r, rot, glow) {
     g.moveTo(r * 0.05, -r * 0.1);
     g.lineTo(r * 0.5, r * 0.1);
     g.stroke();
+  } else if (type === "magnet") {
+    g.lineCap = "round";
+    g.lineWidth = r * 0.5;
+    g.strokeStyle = "#d4180d";
+    g.beginPath();
+    g.arc(0, r * 0.1, r * 0.5, 0, Math.PI);
+    g.moveTo(r * 0.5, r * 0.1);
+    g.lineTo(r * 0.5, -r * 0.1);
+    g.moveTo(-r * 0.5, r * 0.1);
+    g.lineTo(-r * 0.5, -r * 0.1);
+    g.stroke();
+    g.strokeStyle = "#ffffff";
+    g.beginPath();
+    g.moveTo(r * 0.5, -r * 0.1);
+    g.lineTo(r * 0.5, -r * 0.35);
+    g.moveTo(-r * 0.5, -r * 0.1);
+    g.lineTo(-r * 0.5, -r * 0.35);
+    g.stroke();
+  } else if (type === "bolt") {
+    g.fillStyle = "#16212b";
+    g.beginPath();
+    g.moveTo(r * 0.15, -r * 0.75);
+    g.lineTo(-r * 0.4, r * 0.1);
+    g.lineTo(-r * 0.02, r * 0.1);
+    g.lineTo(-r * 0.2, r * 0.75);
+    g.lineTo(r * 0.45, -r * 0.2);
+    g.lineTo(r * 0.05, -r * 0.2);
+    g.closePath();
+    g.fill();
   } else if (type === "bomb") {
     g.strokeStyle = "#e9d8a6";
     g.lineWidth = Math.max(2, r * 0.16);
@@ -1310,7 +1354,8 @@ function loadLevel(n) {
   G.stones = [];
   G.fallers = [];
   G.parts = [];
-  G.counts = Object.assign({}, L.stones);
+  G.counts = makeCounts(L);
+  G.total0 = Object.values(G.counts).reduce((a, v) => a + v, 0);
   G.over = false;
   G.endT = -1;
   G.calm = 0;
@@ -2083,12 +2128,17 @@ function launch() {
 }
 const CXL = { x: 600, y: 140, r: 58 };
 function activate() {
-  const s = G.stones.find(
-    (q) => !q.dead && !q.used && (q.type === "split" || q.type === "bomb"),
-  );
+  const s = G.stones.find((q) => !q.dead && !q.used && ACT.includes(q.type));
   if (!s) return;
   s.used = true;
   if (s.type === "bomb") return explode(s);
+  if (s.type === "magnet") {
+    s.mag = 1.5;
+    A.pop(pan(s.x));
+    burst(s.x, s.y, 10, "#6ec3ff", 220, 5, 0.5, 0);
+    return;
+  }
+  if (s.type === "bolt") return lightning(s);
   const sp = Math.hypot(s.vx, s.vy),
     a0 = Math.atan2(s.vy, s.vx);
   [-0.2, 0, 0.2].forEach((da, i) => {
@@ -2607,7 +2657,7 @@ function frame(ts) {
 function genLevel(i, salt = 0, opt = null) {
   let s = i * 7919 + 13 + salt * 104729;
   const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const k = opt ? 2 + ((R() * 7) | 0) : i - 2,
+  const k = opt ? (opt.k != null ? opt.k : 2 + ((R() * 7) | 0)) : i - 2,
     cols = 14,
     hMax = Math.min(7, 3 + ((k / 3) | 0)),
     ws = [3, 3, 3, 2].sort(() => R() - 0.5);
@@ -2660,9 +2710,12 @@ function genLevel(i, salt = 0, opt = null) {
   for (const gc of gaps) {
     if (extra-- > 0) bird[gc + ",1"] = 1;
   }
+  const keys = Object.keys(cell);
+  if (opt ? opt.glass : true) {
+    const gp = opt ? opt.gp : i < 9 ? 0.12 : 0.22;
+    for (const kx of keys) if (cell[kx] !== "M" && R() < gp) cell[kx] = "G";
+  }
   if (opt ? opt.nw : i >= 9) {
-    const keys = Object.keys(cell);
-    for (const kx of keys) if (cell[kx] !== "M" && R() < 0.22) cell[kx] = "G";
     let nt = opt ? opt.tnt : 1 + (i >= 14 ? 1 : 0) + (i >= 18 ? 1 : 0);
     while (nt-- > 0) cell[keys[(R() * keys.length) | 0]] = "T";
   }
@@ -2686,12 +2739,29 @@ function genLevel(i, salt = 0, opt = null) {
   };
 }
 for (let i = 3; i < 20; i++) LEVELS.push(genLevel(i));
+for (let i = 20; i < 40; i++) {
+  const t = i - 19;
+  LEVELS.push(
+    genLevel(i, 0, {
+      k: Math.min(14, 6 + ((t / 3) | 0)),
+      p2: Math.min(0.85, 0.3 + 0.02 * t),
+      p3: Math.min(0.5, 0.05 + 0.025 * t),
+      sides: Math.min(4, ((t / 5) | 0) * 2),
+      extra: Math.min(2, 1 + ((t / 10) | 0)),
+      hpMul: 1 + 0.03 * t,
+      glass: true,
+      gp: 0.22,
+      nw: true,
+      tnt: 1 + (t >= 7 ? 1 : 0) + (t >= 14 ? 1 : 0),
+    }),
+  );
+}
 
 /* ---------- MENUS E SAVE ---------- */
 const byId = (x) => document.getElementById(x),
   UNLOCK_ALL = false,
   KEY = "estilingue_save_v1";
-let SV = { stars: [], best: [], vm: 0.6, vs: 0.9 };
+let SV = { stars: [], best: [], vm: 0.6, vs: 0.9, eq: DEF_EQ.slice() };
 function applyVol() {
   if (A.out) A.out.gain.value = SV.vs;
   if (A.mus) A.mus.gain.value = SV.vm;
@@ -2705,7 +2775,7 @@ const save = () => {
   } catch (e) {}
 };
 const hideAll = () =>
-  ["intro", "lv", "det", "set", "end", "infm"].forEach(
+  ["intro", "lv", "det", "set", "end", "infm", "eq"].forEach(
     (x) => (byId(x).hidden = true),
   );
 const _ai = A.init.bind(A);
@@ -2718,7 +2788,7 @@ function showLevels() {
   hideAll();
   const gr = byId("lgrid");
   gr.innerHTML = "";
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < LEVELS.length; i++) {
     const st = SV.stars[i] || 0,
       open = UNLOCK_ALL || i === 0 || (SV.stars[i - 1] || 0) > 0,
       b = document.createElement("button");
@@ -2748,6 +2818,7 @@ function play(n) {
   G.base = 0;
   G.shots = 0;
   loadLevel(n);
+  if (n === 3) banner("Fase 4 · novo bloco: vidro");
   if (n === 9) banner("Fase 10 · novos blocos: TNT e vidro");
 }
 function showSet() {
@@ -2807,7 +2878,7 @@ endScreen = function (win) {
   const n = G.level,
     b = byId("next");
   if (win) {
-    const tot = Object.values(LEVELS[n].stones).reduce((a, v) => a + v, 0),
+    const tot = G.total0,
       r = (tot - (G.shots || 0)) / tot,
       st = r >= 0.5 ? 3 : r >= 0.25 ? 2 : 1;
     const rec = G.score > (SV.best[n] || 0);
@@ -2837,10 +2908,186 @@ byId("rst").onclick = () => {
   loadLevel(G.level);
 };
 
+/* ---------- PEDRAS NOVAS E EQUIPAR ---------- */
+function makeCounts(L) {
+  const out = {};
+  if (
+    SKEYS.length === Object.keys(L.stones).length &&
+    SKEYS.every((k) => L.stones[k] !== undefined)
+  ) {
+    SKEYS.forEach((k) => (out[k] = L.stones[k]));
+    return out;
+  }
+  const T = Object.values(L.stones).reduce((a, v) => a + v, 0),
+    sw = SKEYS.reduce((a, k) => a + WGT[k], 0),
+    raw = SKEYS.map((k) => (T * WGT[k]) / sw),
+    fl = raw.map(Math.floor);
+  let left = T - fl.reduce((a, v) => a + v, 0);
+  raw
+    .map((v, i) => [v - fl[i], i])
+    .sort((a, b) => b[0] - a[0])
+    .forEach(([, i]) => {
+      if (left-- > 0) fl[i]++;
+    });
+  SKEYS.forEach((k, i) => (out[k] = Math.max(1, fl[i])));
+  return out;
+}
+function applyEq() {
+  SV.eq = (SV.eq || []).filter((k) => ALLK.includes(k)).slice(0, 4);
+  if (!SV.eq.length) SV.eq = DEF_EQ.slice();
+  SKEYS.length = 0;
+  SKEYS.push(...ALLK.filter((k) => SV.eq.includes(k)));
+}
+function showEq(msg) {
+  hideAll();
+  const gr = byId("eqgrid");
+  gr.innerHTML = "";
+  ALLK.forEach((k) => {
+    const on = SV.eq.includes(k),
+      b = document.createElement("button");
+    b.type = "button";
+    b.className = "eqc" + (on ? " on" : "");
+    b.innerHTML = `<i class="gem ${k}"></i>${STONE[k].name}<small>${SDESC[k]}</small>`;
+    b.onclick = () => {
+      if (on) {
+        if (SV.eq.length <= 1)
+          return showEq("Mantenha ao menos 1 pedra equipada.");
+        SV.eq = SV.eq.filter((x) => x !== k);
+      } else {
+        if (SV.eq.length >= 4)
+          return showEq("Limite de 4 pedras. Remova uma antes.");
+        SV.eq.push(k);
+      }
+      save();
+      applyEq();
+      showEq();
+    };
+    gr.appendChild(b);
+  });
+  byId("eqinfo").textContent =
+    msg || `Equipadas: ${SV.eq.length}/4 · toque para equipar ou remover`;
+  byId("eq").hidden = false;
+}
+byId("eqb").onclick = () => {
+  A.init();
+  showEq();
+};
+byId("eqback").onclick = () => {
+  hideAll();
+  byId("intro").hidden = false;
+};
+applyEq();
+function zap(x1, y1, x2, y2) {
+  const n = Math.max(4, (Math.hypot(x2 - x1, y2 - y1) / 14) | 0);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    P({
+      x: lerp(x1, x2, t) + rnd(-9, 9),
+      y: lerp(y1, y2, t) + rnd(-9, 9),
+      vx: rnd(-25, 25),
+      vy: rnd(-25, 25),
+      life: 0.4,
+      size: rnd(5, 9),
+      col: i % 3 ? "#fff7a8" : "#ffffff",
+      grow: -8,
+      add: true,
+    });
+  }
+}
+function lightning(s) {
+  let fx = s.x,
+    fy = s.y,
+    n = 0;
+  const hit = new Set();
+  A.pop(pan(s.x));
+  while (n < 3) {
+    let best = null,
+      bd = n === 0 ? 750 : 260;
+    for (const o of G.birds) {
+      if (o.dead || hit.has(o)) continue;
+      const d = Math.hypot(o.x - fx, o.y - fy);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    if (!best) break;
+    zap(fx, fy, best.x, best.y);
+    hurtBird(best, 85, true);
+    hit.add(best);
+    fx = best.x;
+    fy = best.y;
+    n++;
+  }
+  if (n === 0) {
+    let tb = null,
+      bd = 400;
+    for (const b of G.blocks) {
+      if (b.dead) continue;
+      const d = Math.hypot(b.x + 20 - s.x, b.y + 20 - s.y);
+      if (d < bd) {
+        bd = d;
+        tb = b;
+      }
+    }
+    if (tb) {
+      zap(s.x, s.y, tb.x + 20, tb.y + 20);
+      hurtBlock(tb, 70);
+      ignite(tb);
+      fx = tb.x + 20;
+      fy = tb.y + 20;
+    }
+  }
+  for (const b of G.blocks)
+    if (!b.dead && Math.hypot(b.x + 20 - fx, b.y + 20 - fy) < 55) ignite(b);
+  G.shake = Math.max(G.shake, 5);
+}
+const _ss = stepStone;
+stepStone = function (s, dt) {
+  if (s.mag > 0) {
+    s.mag -= dt;
+    let best = null,
+      bd = 1e9;
+    for (const o of G.birds) {
+      if (o.dead) continue;
+      const d = Math.hypot(o.x - s.x, o.y - s.y);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    if (best) {
+      s.vx += ((best.x - s.x) / bd) * 3400 * dt;
+      s.vy += ((best.y - s.y) / bd) * 3400 * dt - GRAV * dt * 0.8;
+      const sp = Math.hypot(s.vx, s.vy);
+      if (sp > 1250) {
+        s.vx *= 1250 / sp;
+        s.vy *= 1250 / sp;
+      }
+    }
+    if (Math.random() < dt * 16)
+      P({ k: "ring", x: s.x, y: s.y, life: 0.3, size: 44, col: "#6ec3ff" });
+  }
+  if (s.type === "bolt" && Math.random() < dt * 40)
+    P({
+      x: s.x,
+      y: s.y,
+      vx: rnd(-30, 30),
+      vy: rnd(-30, 30),
+      life: 0.3,
+      size: rnd(4, 7),
+      col: "#fff7a8",
+      grow: -8,
+      add: true,
+    });
+  _ss(s, dt);
+};
+
 /* ---------- MODO INFINITO ---------- */
 const INF_STONES = 9;
 function randStones() {
-  const o = { red: 1, brown: 1, split: 1, bomb: 1 };
+  const o = {};
+  SKEYS.forEach((k) => (o[k] = 1));
   for (let i = SKEYS.length; i < INF_STONES; i++)
     o[SKEYS[(Math.random() * SKEYS.length) | 0]]++;
   return o;
@@ -2893,6 +3140,8 @@ function infLoad() {
       extra: Math.min(2, ((W - 1) / 3) | 0),
       hpMul: Math.min(2, 1 + 0.05 * (W - 1)),
       nw: W >= 10,
+      glass: true,
+      gp: W >= 10 ? 0.2 : 0.12,
       tnt: 1 + (W >= 16 ? 1 : 0) + (W >= 22 ? 1 : 0),
     });
   L.stones = randStones();
