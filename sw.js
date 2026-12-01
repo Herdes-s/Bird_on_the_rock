@@ -1,4 +1,4 @@
-const C = "birdrock-v7",
+const C = "birdrock-v8",
   F = [
     "./",
     "index.html",

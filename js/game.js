@@ -392,6 +392,11 @@ Object.assign(A, {
     this.tone("sine", 210, 90, 0.1, 0.5, pan);
     this.burst("bandpass", 700, 2, 0.08, 0.4, pan);
   },
+  glass(pan) {
+    if (!this.c) return;
+    this.tone("triangle", 2400, 1400, 0.12, 0.18, pan);
+    this.burst("highpass", 5000, 1, 0.12, 0.25, pan);
+  },
   straw(pan) {
     if (!this.c) return;
     this.burst("bandpass", 2600, 1.5, 0.09, 0.3, pan);
@@ -482,6 +487,8 @@ const BT = {
   S: { hp: 30, c: "#f7d56a", d: "#b98a1f", fl: 20, pts: 10 },
   W: { hp: 62, c: "#ea903f", d: "#8b4a17", fl: 14, pts: 20 },
   M: { hp: 125, c: "#c98f76", d: "#6f4636", fl: 0, pts: 35 },
+  G: { hp: 14, c: "#bfe9f5", d: "#ffffff", fl: 0, pts: 15 },
+  T: { hp: 34, c: "#d93a2b", d: "#7a1510", fl: 12, pts: 25 },
 };
 const BIRD = {
   1: { r: 17, hp: 50, pts: 500 },
@@ -772,6 +779,7 @@ function drawBlock(b) {
   if (b.shake > 0) {
     g.translate(Math.sin(b.shake * 90) * 2, 0);
   }
+  if (b.t === "G") g.globalAlpha = 0.8;
   g.fillStyle = T.c;
   g.strokeStyle = OUT;
   g.lineWidth = 2.5;
@@ -800,6 +808,16 @@ function drawBlock(b) {
     g.lineTo(x + s - 6, y + 26);
     g.moveTo(x + 24, y + 20);
     g.arc(x + 24, y + 20, 3, 0, 7);
+  } else if (b.t === "G") {
+    g.moveTo(x + 9, y + s - 12);
+    g.lineTo(x + s - 12, y + 9);
+    g.moveTo(x + 9, y + s - 24);
+    g.lineTo(x + s - 24, y + 9);
+  } else if (b.t === "T") {
+    g.moveTo(x + 4, y + 11);
+    g.lineTo(x + s - 4, y + 11);
+    g.moveTo(x + 4, y + s - 11);
+    g.lineTo(x + s - 4, y + s - 11);
   } else {
     g.moveTo(x + 4, y + s / 2);
     g.lineTo(x + s - 4, y + s / 2);
@@ -811,6 +829,12 @@ function drawBlock(b) {
     g.lineTo(x + (3 * s) / 4, y + s - 4);
   }
   g.stroke();
+  if (b.t === "T") {
+    g.fillStyle = "#fff8e8";
+    g.font = "700 13px sans-serif";
+    g.textAlign = "center";
+    g.fillText("TNT", x + s / 2, y + s / 2 + 5);
+  }
   if (hr < 0.66) {
     g.strokeStyle = "rgba(22,33,43,.8)";
     g.lineWidth = 2;
@@ -1294,6 +1318,7 @@ function loadLevel(n) {
   const rows = L.map.length,
     nx = 1500 - L.cols * CELL;
   G.nx = nx;
+  G.wallX = nx + L.cols * CELL + 28;
   let id = 0;
   L.map.forEach((row, ri) => {
     const r = rows - 1 - ri;
@@ -1475,6 +1500,7 @@ function hurtBlock(b, d, sx, sy) {
   b.flash = 0.12;
   b.shake = 0.15;
   if (b.t === "M") A.clay(pan(b.x));
+  else if (b.t === "G") A.glass(pan(b.x));
   else A.straw(pan(b.x));
   burst(b.x + 20, b.y + 20, 3, BT[b.t].c, 260, 6, 0.6);
   if (b.hp <= 0) killBlock(b);
@@ -1497,6 +1523,8 @@ function killBlock(b) {
       grow: 30,
     });
   addScore(BT[b.t].pts, b.x + 20, b.y);
+  if (b.t === "G") burst(b.x + 20, b.y + 20, 8, "#ffffff", 420, 5, 0.7);
+  if (b.t === "T") blast(b.x + 20, b.y + 20, 105, 1.2);
 }
 function ignite(b) {
   if (b.dead || BT[b.t].fl === 0) return;
@@ -1882,6 +1910,15 @@ function stepBird(o, dt) {
   o.x += o.vx * dt;
   o.y += o.vy * dt;
   o.rot += o.vx * dt * 0.004;
+  const wl = G.wallX || WW - 50;
+  if (o.x > wl - o.r) {
+    o.x = wl - o.r;
+    if (o.vx > 0) o.vx *= -0.35;
+  }
+  if (o.x < o.r + 8) {
+    o.x = o.r + 8;
+    if (o.vx < 0) o.vx *= -0.35;
+  }
   if (o.y + o.r >= GY) {
     o.y = GY - o.r;
     if (o.vy > 420) hurtBird(o, (o.vy - 380) * 0.13, false);
@@ -2083,14 +2120,14 @@ function activate() {
   A.pop(pan(s.x));
 }
 function explode(s) {
-  const R = 100,
-    x = s.x,
-    y = s.y;
   s.dead = true;
+  blast(s.x, s.y, 100, 1);
+}
+function blast(x, y, R, k) {
   for (const b of G.blocks) {
     if (b.dead) continue;
     const d = Math.hypot(b.x + 20 - x, b.y + 20 - y);
-    if (d < R + 20) hurtBlock(b, 130 * (1 - d / (R + 20)) + 10);
+    if (d < R + 20) hurtBlock(b, (130 * (1 - d / (R + 20)) + 10) * k);
   }
   for (const o of G.birds) {
     if (o.dead) continue;
@@ -2099,7 +2136,7 @@ function explode(s) {
       d = Math.hypot(dx, dy) || 1;
     if (d < R + o.r) {
       const f = 1 - d / (R + o.r);
-      hurtBird(o, 95 * f + 15, true);
+      hurtBird(o, (95 * f + 15) * k, true);
       o.vx += (dx / d) * 320 * f;
       o.vy += (dy / d) * 320 * f - 120 * f;
       o.rest = false;
@@ -2623,6 +2660,12 @@ function genLevel(i, salt = 0, opt = null) {
   for (const gc of gaps) {
     if (extra-- > 0) bird[gc + ",1"] = 1;
   }
+  if (opt ? opt.nw : i >= 9) {
+    const keys = Object.keys(cell);
+    for (const kx of keys) if (cell[kx] !== "M" && R() < 0.22) cell[kx] = "G";
+    let nt = opt ? opt.tnt : 1 + (i >= 14 ? 1 : 0) + (i >= 18 ? 1 : 0);
+    while (nt-- > 0) cell[keys[(R() * keys.length) | 0]] = "T";
+  }
   const map = [];
   for (let r = hMax + 1; r >= 0; r--) {
     const row = [];
@@ -2705,6 +2748,7 @@ function play(n) {
   G.base = 0;
   G.shots = 0;
   loadLevel(n);
+  if (n === 9) banner("Fase 10 · novos blocos: TNT e vidro");
 }
 function showSet() {
   hideAll();
@@ -2848,11 +2892,13 @@ function infLoad() {
       sides: Math.min(4, (((W - 1) / 4) | 0) * 2),
       extra: Math.min(2, ((W - 1) / 3) | 0),
       hpMul: Math.min(2, 1 + 0.05 * (W - 1)),
+      nw: W >= 10,
+      tnt: 1 + (W >= 16 ? 1 : 0) + (W >= 22 ? 1 : 0),
     });
   L.stones = randStones();
   G.infL = L;
   loadLevel("inf");
-  banner("Onda " + I.wave);
+  banner(W === 10 ? "Onda 10 · novos blocos: TNT e vidro" : "Onda " + W);
 }
 function infEnd(win) {
   const I = G.inf;
